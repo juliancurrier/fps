@@ -1,0 +1,39 @@
+name: Build FPS for macOS
+
+# Runs every time you upload/change files, and also when you press "Run workflow" on the Actions tab.
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build-mac:
+    runs-on: macos-latest
+    steps:
+      - name: Get your project files
+        uses: actions/checkout@v7
+
+      - name: Get JUCE
+        run: git clone --depth 1 --branch 9.0.7 https://github.com/juce-framework/JUCE.git JUCE
+
+      - name: Configure (builds for both Apple Silicon and Intel Macs)
+        run: >
+          cmake -S . -B build
+          -DJUCE_PATH="$GITHUB_WORKSPACE/JUCE"
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_OSX_ARCHITECTURES="arm64;x86_64"
+
+      - name: Build
+        run: cmake --build build -j4
+
+      - name: Sign (ad hoc) and zip the app
+        run: |
+          APP=$(find build -maxdepth 4 -name "FPS.app" | head -1)
+          echo "Found app at: $APP"
+          codesign --force --deep --sign - "$APP"
+          ditto -c -k --keepParent "$APP" FPS-mac.zip
+
+      - name: Save the app so you can download it
+        uses: actions/upload-artifact@v7
+        with:
+          name: FPS-mac
+          path: FPS-mac.zip
